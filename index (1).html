@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>旅日會話模擬</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@600&family=Noto+Sans+JP:wght@400;700&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful but calm travel companion; short Chinese instructions, Japanese on stage
+   IDEA: a railway line map you ride across Japan; each station is a scene; clearing it stamps your travel book
+   PICTURE: the route map itself as the home screen; inside a scene, the clerk and their speech bubble
+   COLOUR and TYPE: indigo line on white, vermilion stamps, green/red answer feedback; Klee One for stamps, Noto Sans JP/TC
+   LAYOUT: cover band, progress + continue button, vertical station line; scenes open full-focus */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1525);--ink:light-dark(#1a1e29,#e8ebf1);--mute:light-dark(#5b6476,#9ba4b6);
+--ind:light-dark(#1f3b66,#4a6ea8);--indd:light-dark(#18305a,#121f3a);--cell:light-dark(#f1f4f9,#162036);
+--line:light-dark(#d3dae8,#2a3753);--shu:light-dark(#cf3720,#ff6b52);--card:light-dark(#ffffff,#121b2e);
+--ok:light-dark(#16a34a,#4ade80);--okbg:light-dark(#eafaf0,#10301f);--ng:light-dark(#dc2626,#f87171);--ngbg:light-dark(#fdeeee,#3a1717);
+--star:light-dark(#e0a400,#ffd257)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+[lang=ja]{font-family:"Noto Sans JP","Noto Sans TC",sans-serif}
+button{font:inherit;color:inherit}
+button:focus-visible,a:focus-visible{outline:3px solid var(--shu);outline-offset:2px}
+[hidden]{display:none!important}
+header{background:var(--indd);color:#fff;padding:20px max(5vw,16px) 22px}
+.brand{display:flex;align-items:center;gap:14px;max-width:960px;margin:auto}
+.seal{width:44px;height:44px;flex:none;background:var(--shu);color:#fff;display:grid;place-items:center;border-radius:7px;font:600 26px/1 "Klee One",serif;transform:rotate(-5deg)}
+h1{font:700 clamp(22px,4vw,30px)/1.1 "Noto Sans TC",sans-serif;margin:0}
+.sub{margin:2px 0 0;font-size:14px;color:#c9d4ea}
+main{box-sizing:content-box;max-width:960px;margin:auto;padding:24px max(5vw,16px) 72px}
+.btn{border:1px solid var(--line);background:var(--card);padding:10px 18px;border-radius:12px;min-height:44px;font-weight:700;cursor:pointer;display:inline-flex;gap:8px;align-items:center;justify-content:center;color:var(--ink);text-decoration:none}
+.btn:hover{border-color:var(--ind)}
+.btn.pri{background:var(--shu);border-color:var(--shu);color:#fff}
+.btn.lg{font-size:18px;padding:13px 26px;min-height:54px;border-radius:14px}
+.btn:disabled{opacity:.45;cursor:default}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}
+.top h2{margin:0;font-size:clamp(22px,3vw,28px)}
+.prog{color:var(--mute);margin:2px 0 0}
+.banner{background:var(--ngbg);border:1px solid var(--ng);border-radius:12px;padding:12px 16px;margin-bottom:18px;font-size:15px}
+/* route map */
+.route{list-style:none;margin:0;padding:0;position:relative}
+.route::before{content:"";position:absolute;left:31px;top:28px;bottom:28px;width:8px;border-radius:4px;background:var(--ind)}
+.st{position:relative;display:grid;grid-template-columns:70px minmax(0,1fr) auto;gap:4px 16px;align-items:center;padding:12px 0}
+.dot{width:70px;height:70px;border-radius:50%;background:var(--bg);border:6px solid var(--ind);display:grid;place-items:center;position:relative;z-index:1;font:600 26px/1 "Klee One",serif;color:var(--ind)}
+.st.done .dot{background:var(--shu);border-color:var(--shu);color:#fff;transform:rotate(-8deg)}
+.st.lock .dot{border-color:var(--line);color:var(--line)}
+.sc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 18px}
+.sc b{font-size:18px}.sc .jn{color:var(--mute);margin-left:8px;font-size:15px}
+.sc p{margin:2px 0 0;color:var(--mute);font-size:14px}
+.stars{color:var(--star);letter-spacing:2px;font-size:15px}
+.stars .off{color:var(--line)}
+.st .btn{grid-column:3}
+/* scene overlay */
+#ov{position:fixed;inset:0;z-index:10;background:rgba(8,14,28,.6);display:grid;place-items:center;padding:20px}
+.ovp{width:min(760px,100%);max-height:calc(100vh - 40px);overflow:auto;background:var(--bg);border-radius:20px;box-shadow:0 30px 80px -20px rgba(0,0,0,.5)}
+.ovh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 18px;position:sticky;top:0;background:var(--bg);z-index:3;border-bottom:1px solid var(--line)}
+.ovh b{font-size:17px}.ovh .sp{flex:1}
+.steps{display:flex;gap:5px}.steps i{width:22px;height:6px;border-radius:3px;background:var(--line)}.steps i.on{background:var(--shu)}
+.tog{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;min-height:36px;font-size:14px;cursor:pointer}
+.tog[aria-pressed=true]{background:var(--ind);border-color:var(--ind);color:#fff}
+.body{padding:18px}
+.stage{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:end;margin-bottom:18px}
+.av{width:96px;height:110px}
+.bubble{position:relative;background:var(--cell);border-radius:18px;padding:14px 16px 14px 18px}
+.bubble::before{content:"";position:absolute;left:-10px;bottom:22px;border:10px solid transparent;border-right-color:var(--cell);border-left:0}
+.who{font-size:13px;color:var(--mute);margin-bottom:2px}
+.jp{font-size:clamp(20px,3.4vw,25px);line-height:1.55;font-weight:700}
+.kana{color:var(--mute);font-size:15px}.zh{font-size:15px}
+.hint{display:none}
+body.hints .hint,.revealed .hint{display:block}
+.saybtn{width:40px;height:40px;border-radius:50%;border:0;background:var(--ind);color:#fff;display:inline-grid;place-items:center;cursor:pointer;vertical-align:middle;margin-left:8px;flex:none}
+.saybtn svg{width:20px;height:20px}
+.sit{background:light-dark(#fff7e6,#2c2414);border:1px dashed light-dark(#e6b85c,#8a6a2a);border-radius:14px;padding:12px 16px;margin-bottom:14px}
+.sit b{color:light-dark(#9a6200,#ffcf7a)}
+.q{font-weight:700;margin:0 0 10px}
+.opts{display:grid;gap:10px}
+.opt{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:12px 16px;min-height:58px;cursor:pointer;font-size:18px}
+.opt:hover:not(:disabled){border-color:var(--ind)}
+.opt:disabled{cursor:default}
+.opt .n{font-size:13px;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:0 6px;flex:none;font-family:system-ui,sans-serif}
+.opt .ozh{display:none;font-size:14px;color:var(--mute);font-weight:400}
+body.hints .opt .ozh,.revealed .opt .ozh{display:block}
+.opt.ok{border-color:var(--ok);background:var(--okbg);box-shadow:inset 0 0 0 2px var(--ok)}
+.opt.bad{border-color:var(--ng);background:var(--ngbg);box-shadow:inset 0 0 0 2px var(--ng);animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.fb{margin-top:14px}
+.fbox{border-radius:14px;padding:12px 16px;margin-bottom:12px}
+.fbox.ok{background:var(--okbg);border:1px solid var(--ok)}.fbox.bad{background:var(--ngbg);border:1px solid var(--ng)}
+.fbox b.okt{color:var(--ok)}.fbox b.ngt{color:var(--ng)}
+/* order game */
+.task{background:var(--cell);border-radius:14px;padding:12px 16px;margin-bottom:14px}
+.menu{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.mi{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:12px;text-align:left;cursor:pointer;min-height:84px;display:grid;gap:2px;align-content:start}
+.mi:hover{border-color:var(--ind)}
+.mi .mj{font-size:18px;font-weight:700;line-height:1.3}.mi .mp{color:var(--shu);font-weight:700;font-variant-numeric:tabular-nums}
+.mi .mz{display:none;font-size:13px;color:var(--mute)}body.hints .mi .mz,.revealed .mi .mz{display:block}
+.tray{border:2px dashed var(--line);border-radius:14px;padding:10px 12px;min-height:56px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.tray .empty{color:var(--mute);font-size:14px}
+.ti{display:inline-flex;align-items:center;gap:6px;background:var(--cell);border-radius:999px;padding:6px 6px 6px 12px;font-size:15px}
+.ti button{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--card);cursor:pointer;line-height:1}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+/* pay game */
+.wallet{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0;align-items:center}
+.coin{width:58px;height:58px;border-radius:50%;border:0;cursor:pointer;font-weight:700;font-size:15px;display:grid;place-items:center;box-shadow:inset 0 -4px 0 rgba(0,0,0,.18),0 2px 4px rgba(0,0,0,.15);color:#3a2a00}
+.coin.c1,.coin.c50,.coin.c100{background:radial-gradient(circle at 35% 30%,#fafafa,#b9bec6);color:#33363c}
+.coin.c5,.coin.c500{background:radial-gradient(circle at 35% 30%,#fff1b8,#d4a937)}
+.coin.c10{background:radial-gradient(circle at 35% 30%,#f2b48a,#b0643a);color:#fff}
+.coin.c500{width:64px;height:64px}
+.bill{width:96px;height:52px;border-radius:6px;border:0;cursor:pointer;font-weight:700;color:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2)}
+.bill.b1000{background:#4f6d9e}.bill.b5000{background:#8a5a9c}.bill.b10000{background:#9a7b3c}
+.paid{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+/* sign game */
+.signs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.sign{border:0;border-radius:10px;padding:16px 10px;min-height:92px;cursor:pointer;background:#1d3557;color:#fff;display:grid;place-items:center;gap:2px;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+.sign .sj{font-size:24px;font-weight:700;line-height:1.2}
+.sign .sz{display:none;font-size:13px;opacity:.85}body.hints .sign .sz,.revealed .sign .sz{display:block}
+.sign.y{background:#f2c230;color:#1a1a1a}.sign.g{background:#18794e}.sign.r{background:#b4232c}
+.sign.ok{outline:4px solid var(--ok);outline-offset:3px}.sign.bad{outline:4px solid var(--ng);outline-offset:3px;animation:shake .3s}
+.listen{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.playbig{width:84px;height:84px;border-radius:50%;border:0;background:var(--ind);color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 0 0 8px var(--cell);flex:none}
+.playbig svg{width:34px;height:34px}
+/* result */
+.result{text-align:center;padding:10px 0}
+.stamp{width:140px;height:140px;margin:6px auto 10px;border:6px solid var(--shu);border-radius:50%;display:grid;place-items:center;color:var(--shu);font:600 64px/1 "Klee One",serif;transform:rotate(-10deg);animation:stampin .45s ease-out}
+@keyframes stampin{from{transform:scale(1.8) rotate(-30deg);opacity:0}}
+.bigstars{font-size:34px;color:var(--star);letter-spacing:6px}.bigstars .off{color:var(--line)}
+.phr{text-align:left;margin:18px 0}
+.phr h3{font-size:16px;color:var(--mute);margin:0 0 6px}
+.pr{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.pr .saybtn{margin:0}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;z-index:20;max-width:90vw}
+/* sushi */
+.plate1{display:grid;place-items:center;margin:4px 0 14px}
+.bigsu{width:min(220px,60vw);height:auto;background:radial-gradient(circle,light-dark(#f7f3ea,#1d2840) 60%,transparent 61%);border-radius:50%;padding:18px}
+.opts.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.okana{display:block;font-size:14px;color:var(--mute);font-weight:400}
+.mi.img{text-align:center;justify-items:center}.mimg{width:72px;height:auto}
+.legend{display:flex;flex-wrap:wrap;gap:10px 18px;margin-bottom:12px}
+.lg{display:flex;align-items:center;gap:8px;font-size:16px}.lg .okana{margin-left:2px}
+.sw{width:26px;height:16px;border-radius:50%;border:1px solid rgba(0,0,0,.25)}
+.plates{display:flex;gap:22px;align-items:flex-end;margin:8px 0 16px;flex-wrap:wrap}
+.pst{display:grid;justify-items:center;gap:4px}.pst svg{width:80px;height:auto}.pst span{font-weight:700}
+.more{margin-top:28px;border:1px solid var(--line);border-radius:16px;padding:14px 18px;background:var(--card)}
+.more summary{cursor:pointer;font-weight:700;font-size:18px;min-height:40px;display:flex;align-items:center;gap:10px}
+.more .muted{color:var(--mute);font-weight:400;font-size:14px}
+.more h3{font-size:16px;margin:16px 0 4px}
+.zukan{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:12px}
+.zk{border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:10px;cursor:pointer;display:grid;justify-items:center;gap:0;text-align:center}
+.zk:hover{border-color:var(--ind)}.zimg{width:84px;height:auto}
+.zj{font-size:18px;font-weight:700}.zr{font-size:13px;color:var(--mute)}.zz{font-size:14px}
+@media(max-width:600px){.opts.two{grid-template-columns:minmax(0,1fr)}.zukan{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){#ov{padding:0}.ovp{max-height:100vh;height:100%;border-radius:0}
+.st{grid-template-columns:56px minmax(0,1fr)}.route::before{left:24px}.dot{width:56px;height:56px;font-size:22px;border-width:5px}
+.st .btn{grid-column:2;justify-self:start}.stage{grid-template-columns:64px minmax(0,1fr)}.av{width:64px;height:74px}
+.menu,.signs{grid-template-columns:repeat(2,minmax(0,1fr))}.opt{font-size:17px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="brand"><div class="seal" aria-hidden="true">旅</div><div><h1>旅日會話模擬</h1><p class="sub">搭上這條路線，一站一站練習在日本會遇到的對話</p></div></div></header>
+<main>
+  <div class="vwarn banner" hidden></div>
+  <div class="top">
+    <div><h2>旅行路線</h2><p class="prog" id="prog"></p></div>
+    <button class="btn pri lg" id="go">出發</button>
+  </div>
+  <ol class="route" id="route"></ol>
+  <details class="more"><summary>壽司圖鑑 <span class="muted">18 種，點了會念</span></summary><div class="zukan" id="zukan"></div></details>
+  <details class="more"><summary>我的會話本 <span class="muted" id="bookN"></span></summary><div id="book"></div></details>
+</main>
+
+<div id="ov" hidden role="dialog" aria-modal="true" aria-labelledby="ovT">
+  <div class="ovp">
+    <div class="ovh"><b id="ovT"></b><div class="steps" id="steps"></div><span class="sp"></span>
+      <button class="tog" id="tHint" aria-pressed="false">中文提示</button>
+      <button class="tog" id="tSlow" aria-pressed="false">慢速</button>
+      <button class="btn" id="ovX">離開</button></div>
+    <div class="body" id="body"></div>
+  </div>
+</div>
+<div id="toast" hidden role="status"></div>
+
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const SPK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9v6h4l5 4.5v-15L7.5 9z" fill="currentColor"/><path d="M15.5 8.6a4.5 4.5 0 0 1 0 6.8M18 6a8 8 0 0 1 0 12" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round"/></svg>';
+const yen=n=>n.toLocaleString()+' 円';
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,2600)}
+
+/* ---------- data ---------- */
+const o=(jp,zh,ok,fb)=>({jp,zh,ok:!!ok,fb:fb||''});
+const SCENES=[
+{id:'airport',k:'空',name:'機場入境',jn:'空港',desc:'入境審查，找電車進市區',who:'入國審查官',col:'#3b5b8c',hat:1,steps:[
+ {t:'talk',jp:'パスポートを見せてください。',kana:'ぱすぽーとをみせてください。',zh:'請出示護照。',opts:[o('はい、どうぞ。','好的，請。',1,'「どうぞ」是遞東西給別人時的「請」。'),o('いただきます。','我開動了。',0,'這是吃飯前說的話。'),o('おやすみなさい。','晚安。',0,'這是睡前說的話。')]},
+ {t:'talk',jp:'旅行の目的は何ですか。',kana:'りょこうのもくてきはなんですか。',zh:'旅行的目的是什麼？',opts:[o('観光です。','觀光。',1,'目的＝観光（かんこう）。'),o('三泊です。','住三晚。',0,'對方問的是目的，不是天數。'),o('台湾から来ました。','我從台灣來。',0,'對方問的是目的，不是從哪裡來。')]},
+ {t:'talk',jp:'何日間滞在しますか。',kana:'なんにちかんたいざいしますか。',zh:'要停留幾天？',opts:[o('一週間です。','一個星期。',1,'問停留期間，回答天數或週數。'),o('ホテルです。','飯店。',0,'對方問的是天數，不是住哪裡。'),o('一人です。','一個人。',0,'對方問的是天數，不是人數。')]},
+ {t:'sign',q:'出了海關，你想搭電車進市區。要往哪個標示走？',signs:[{jp:'鉄道',zh:'鐵路',ok:1},{jp:'バス乗り場',zh:'公車搭乘處'},{jp:'出発',zh:'出境'},{jp:'手荷物受取所',zh:'行李提領處'}],fb:'「鉄道（てつどう）」＝鐵路；搭電車往這裡走。'}
+]},
+{id:'station',k:'駅',name:'車站買票',jn:'駅',desc:'找售票處、問月台、聽車內廣播',who:'駅員',col:'#2f6b4f',hat:1,steps:[
+ {t:'sign',q:'你要買車票，該找哪個標示？',signs:[{jp:'切符売場',zh:'售票處',ok:1},{jp:'改札口',zh:'剪票口'},{jp:'乗り換え',zh:'轉乘'},{jp:'出口',zh:'出口',c:'y'}],fb:'切符（きっぷ）＝車票，売場（うりば）＝販售處。'},
+ {t:'pay',who:'券売機',jp:'新宿まで、二百六十円です。',kana:'しんじゅくまで、にひゃくろくじゅうえんです。',zh:'到新宿 260 日圓。',amt:260},
+ {t:'say',sit:'你想問站務員：往新宿的電車在第幾號月台？',opts:[o('新宿行きは何番線ですか。','往新宿的車在幾號線？',1,'〜行き＝往〜；何番線（なんばんせん）＝幾號月台。'),o('新宿はいくらですか。','到新宿多少錢？',0,'這是問票價。'),o('新宿で降ります。','我在新宿下車。',0,'這是說自己在哪下車，不是問月台。')],reply:{jp:'三番線です。',kana:'さんばんせんです。',zh:'在三號月台。'}},
+ {t:'listen',jp:'次は新宿、新宿です。お出口は左側です。',kana:'つぎはしんじゅく、しんじゅくです。おでぐちはひだりがわです。',zh:'下一站新宿，新宿。出口在左側。',who:'車内放送',q:'車內廣播說要從哪一側下車？',opts:[o('','左側',1),o('','右側'),o('','兩側都可以'),o('','前面車廂')],fb:'左側（ひだりがわ）＝左邊。'}
+]},
+{id:'konbini',k:'コ',name:'便利商店',jn:'コンビニ',desc:'加熱便當、要不要袋子、結帳',who:'店員',col:'#d9822b',steps:[
+ {t:'listen',jp:'いらっしゃいませ。',kana:'いらっしゃいませ。',zh:'歡迎光臨。',who:'店員',q:'店員說了什麼？',opts:[o('','歡迎光臨',1),o('','謝謝光臨'),o('','請稍等'),o('','不好意思')],fb:'進店時店員都會說「いらっしゃいませ」，不用回應也沒關係。'},
+ {t:'talk',jp:'お弁当は温めますか。',kana:'おべんとうはあたためますか。',zh:'便當要加熱嗎？',opts:[o('はい、お願いします。','好的，麻煩你。',1,'要加熱就說「お願いします」。'),o('いいえ、大丈夫です。','不用，沒關係。',1,'不需要時說「大丈夫です」就很自然。'),o('いただきます。','我開動了。',0,'這是吃飯前說的話。')]},
+ {t:'talk',jp:'袋はご利用ですか。',kana:'ふくろはごりようですか。',zh:'需要袋子嗎？',opts:[o('お願いします。','麻煩給我。',1,'日本袋子通常要另外付幾日圓。'),o('大丈夫です。','不用了。',1,'不需要就說「大丈夫です」。'),o('ごちそうさまでした。','謝謝招待。',0,'這是吃完飯說的話。')]},
+ {t:'pay',who:'店員',jp:'合計で六百四十八円です。',kana:'ごうけいでろっぴゃくよんじゅうはちえんです。',zh:'總共 648 日圓。',amt:648},
+ {t:'talk',jp:'ポイントカードはお持ちですか。',kana:'ぽいんとかーどはおもちですか。',zh:'有集點卡嗎？',opts:[o('いいえ、ないです。','沒有。',1,'沒有集點卡就這樣回答，或搖頭說「大丈夫です」。'),o('はい、二枚です。','有，兩張。',0,'不會這樣回答。'),o('カードで払います。','我用信用卡付。',0,'對方問的是集點卡，不是付款方式。')]}
+]},
+{id:'ramen',k:'麺',name:'拉麵店',jn:'ラーメン屋',desc:'說人數、看菜單點餐、結帳',who:'店員',col:'#b03a2e',band:1,steps:[
+ {t:'talk',jp:'いらっしゃいませ！何名様ですか。',kana:'いらっしゃいませ！なんめいさまですか。',zh:'歡迎光臨！請問幾位？',opts:[o('二人です。','兩個人。',1,'人數：一人（ひとり）、二人（ふたり）、三人（さんにん）。'),o('二つです。','兩個。',0,'「二つ」是數東西，人數要用「二人」。'),o('二番です。','二號。',0,'這是號碼，不是人數。')]},
+ {t:'order',task:'點：<b>醬油拉麵 2 碗</b>、<b>煎餃 1 份</b>',menu:[['醤油ラーメン','しょうゆらーめん','醬油拉麵',850],['味噌ラーメン','みそらーめん','味噌拉麵',950],['塩ラーメン','しおらーめん','鹽味拉麵',900],['豚骨ラーメン','とんこつらーめん','豚骨拉麵',980],['餃子','ぎょうざ','煎餃',380],['ライス','らいす','白飯',150],['ビール','びーる','啤酒',550],['ウーロン茶','うーろんちゃ','烏龍茶',250]],want:{0:2,4:1},say:'醤油ラーメン二つと、餃子一つください。',sayzh:'請給我兩碗醬油拉麵和一份煎餃。'},
+ {t:'talk',jp:'麺の硬さはどうしますか。',kana:'めんのかたさはどうしますか。',zh:'麵的硬度要怎麼樣？',opts:[o('普通でお願いします。','普通就好。',1,'硬度：硬め（偏硬）、普通、柔らかめ（偏軟）。'),o('硬めでお願いします。','偏硬一點。',1,'喜歡有嚼勁就說「硬め」。'),o('熱いです。','很燙。',0,'對方問的是麵的硬度。')]},
+ {t:'pay',who:'店員',jp:'お会計、二千八十円です。',kana:'おかいけい、にせんはちじゅうえんです。',zh:'結帳 2,080 日圓。',amt:2080},
+ {t:'talk',jp:'ありがとうございました！',kana:'ありがとうございました！',zh:'謝謝光臨！',opts:[o('ごちそうさまでした。','謝謝招待（我吃飽了）。',1,'離開餐廳時說「ごちそうさまでした」，店員會很開心。'),o('いただきます。','我開動了。',0,'這是吃飯前說的。'),o('いらっしゃいませ。','歡迎光臨。',0,'這是店員說的話。')]}
+]},{id:'sushi',k:'寿',name:'壽司店',jn:'寿司屋',desc:'選座位、認識壽司名稱、點壽司、數盤子結帳',who:'板前',col:'#2d4a6b',band:1,steps:[
+ {t:'talk',jp:'いらっしゃいませ！カウンターとテーブル、どちらがよろしいですか。',kana:'いらっしゃいませ！かうんたーとてーぶる、どちらがよろしいですか。',zh:'歡迎光臨！吧台和桌位，您要哪一個？',opts:[o('カウンターでお願いします。','麻煩坐吧台。',1,'坐吧台可以看師傅現場捏壽司。'),o('テーブルでお願いします。','麻煩坐桌位。',1,'人多的話坐桌位比較方便。'),o('お持ち帰りです。','我要外帶。',0,'店員問的是座位，外帶就不用選座位了。')]},
+ {t:'sushi',n:5},
+ {t:'order',task:'點：<b>鮭魚 2 盤</b>、<b>鮪魚 1 盤</b>、<b>玉子燒 1 盤</b>、<b>味噌湯 1 碗</b>',menu:[['まぐろ','まぐろ','鮪魚',180],['サーモン','さーもん','鮭魚',180],['中トロ','ちゅうとろ','中腹鮪魚',380],['えび','えび','蝦',180],['たまご','たまご','玉子燒',120],['いくら','いくら','鮭魚卵',380],['うに','うに','海膽',480],['味噌汁','みそしる','味噌湯',200]],want:{1:2,0:1,4:1,7:1},say:'サーモン二皿と、まぐろと、たまごと、味噌汁をお願いします。',sayzh:'請給我兩盤鮭魚、鮪魚、玉子燒和味噌湯。',img:1},
+ {t:'say',sit:'你不敢吃芥末，想請師傅不要加。',opts:[o('さび抜きでお願いします。','麻煩不要放芥末。',1,'さび抜き（さびぬき）＝不加芥末，點壽司時很好用。'),o('わさびを多めにお願いします。','芥末多放一點。',0,'這是要多放芥末，剛好相反。'),o('お箸をください。','請給我筷子。',0,'這是要筷子。')],reply:{jp:'かしこまりました。さび抜きですね。',kana:'かしこまりました。さびぬきですね。',zh:'好的，不加芥末對吧。'}},
+ {t:'say',sit:'你想問師傅今天推薦什麼。',opts:[o('今日のおすすめは何ですか。','今天推薦什麼？',1,'おすすめ＝推薦，在餐廳超好用。'),o('今日は何曜日ですか。','今天星期幾？',0,'這是問星期幾。'),o('これは何円ですか。','這個多少錢？',0,'這是問價格。')],reply:{jp:'今日はいいはまちが入っていますよ。',kana:'きょうはいいはまちがはいっていますよ。',zh:'今天進了很好的青甘魚喔。'}},
+ {t:'plates',legend:[['白い皿','しろいさら',120,'#f4f4f2'],['赤い皿','あかいさら',180,'#d9453b'],['金の皿','きんのさら',380,'#d4a937']],have:[3,2,1]},
+ {t:'pay',who:'店員',jp:'お会計、千百円です。',kana:'おかいけい、せんひゃくえんです。',zh:'結帳 1,100 日圓。',amt:1100}
+]},
+{id:'hotel',k:'宿',name:'飯店入住',jn:'ホテル',desc:'辦入住、早餐時間、問 Wi-Fi',who:'フロント',col:'#6b4f8c',steps:[
+ {t:'say',sit:'你已經預約好了，到櫃檯要辦入住。',opts:[o('チェックインをお願いします。','麻煩幫我辦入住。',1,'入住＝チェックイン；退房＝チェックアウト。'),o('チェックアウトをお願いします。','麻煩幫我退房。',0,'這是退房。'),o('予約をキャンセルします。','我要取消預約。',0,'這是取消預約。')],reply:{jp:'かしこまりました。お名前をお願いします。',kana:'かしこまりました。おなまえをおねがいします。',zh:'好的，請告訴我您的大名。'}},
+ {t:'talk',jp:'パスポートを拝見してもよろしいですか。',kana:'ぱすぽーとをはいけんしてもよろしいですか。',zh:'可以看一下您的護照嗎？',opts:[o('はい、どうぞ。','好的，請。',1,'「拝見する」是「看」的謙讓語，飯店常用。'),o('いいえ、見ません。','不，我不看。',0,'是對方要看你的護照。'),o('いってきます。','我出門了。',0,'這是出門時說的。')]},
+ {t:'listen',jp:'朝食は七時から十時まで、二階のレストランです。',kana:'ちょうしょくはしちじからじゅうじまで、にかいのれすとらんです。',zh:'早餐是七點到十點，在二樓餐廳。',who:'フロント',q:'早餐的時間和地點是？',opts:[o('','7:00–10:00，二樓餐廳',1),o('','7:00–10:00，一樓餐廳'),o('','6:00–9:00，二樓餐廳'),o('','10:00 開始，房間內')],fb:'朝食（ちょうしょく）＝早餐；二階（にかい）＝二樓。'},
+ {t:'say',sit:'你想知道 Wi-Fi 的密碼。',opts:[o('Wi-Fiのパスワードを教えてください。','請告訴我 Wi-Fi 密碼。',1,'〜を教えてください＝請告訴我〜。'),o('Wi-Fiはいくらですか。','Wi-Fi 多少錢？',0,'這是問價格。'),o('Wi-Fiを買いたいです。','我想買 Wi-Fi。',0,'不是要買。')]},
+ {t:'sign',q:'你要搭電梯回房間，要找哪個標示？',signs:[{jp:'エレベーター',zh:'電梯',ok:1},{jp:'非常口',zh:'緊急出口',c:'g'},{jp:'階段',zh:'樓梯'},{jp:'喫煙所',zh:'吸菸區'}],fb:'エレベーター＝電梯；階段（かいだん）＝樓梯。'}
+]},
+{id:'road',k:'道',name:'問路',jn:'道を聞く',desc:'問車站在哪、聽懂方向',who:'通行人',col:'#4a7c8c',steps:[
+ {t:'say',sit:'你迷路了，想問路人車站在哪裡。',opts:[o('すみません、駅はどこですか。','不好意思，車站在哪裡？',1,'先說「すみません」再問，比較禮貌。'),o('すみません、駅はいつですか。','不好意思，車站是什麼時候？',0,'「いつ」是問時間。'),o('駅をください。','請給我車站。',0,'「ください」是要東西。')]},
+ {t:'listen',jp:'この道をまっすぐ行って、二つ目の信号を右に曲がってください。',kana:'このみちをまっすぐいって、ふたつめのしんごうをみぎにまがってください。',zh:'這條路直走，在第二個紅綠燈右轉。',who:'通行人',q:'要怎麼走？',opts:[o('','直走，第二個紅綠燈右轉',1),o('','直走，第一個紅綠燈右轉'),o('','直走，第二個紅綠燈左轉'),o('','右轉後直走到底')],fb:'まっすぐ＝直走；二つ目＝第二個；信号＝紅綠燈；右に曲がる＝右轉。'},
+ {t:'listen',jp:'歩いて五分ぐらいです。',kana:'あるいてごふんぐらいです。',zh:'走路大約五分鐘。',who:'通行人',q:'走過去大約要多久？',opts:[o('','走路 5 分鐘',1),o('','走路 15 分鐘'),o('','搭車 5 分鐘'),o('','走路 50 分鐘')],fb:'歩いて＝走路；〜ぐらい＝大約。'},
+ {t:'say',sit:'對方很熱心地告訴你方向，你想道謝。',opts:[o('ありがとうございます。','謝謝您。',1,'禮貌地道謝。'),o('すみません、わかりません。','不好意思，我不知道。',0,'這是別人問你問題時的回答。'),o('どういたしまして。','不客氣。',0,'這是別人跟你道謝時才說的。')]}
+]},
+{id:'drug',k:'薬',name:'藥妝店',jn:'ドラッグストア',desc:'找商品、問能不能刷卡、結帳',who:'店員',col:'#2b7a9c',steps:[
+ {t:'say',sit:'你想找防曬乳。',opts:[o('すみません、日焼け止めはどこですか。','不好意思，防曬乳在哪裡？',1,'日焼け止め（ひやけどめ）＝防曬乳。'),o('日焼け止めを作ります。','我要做防曬乳。',0,'不是要自己做。'),o('日焼け止めはいつですか。','防曬乳是什麼時候？',0,'「いつ」是問時間。')],reply:{jp:'二階の化粧品売り場にあります。',kana:'にかいのけしょうひんうりばにあります。',zh:'在二樓的化妝品區。'}},
+ {t:'listen',jp:'二階の化粧品売り場にあります。',kana:'にかいのけしょうひんうりばにあります。',zh:'在二樓的化妝品區。',who:'店員',q:'防曬乳在哪裡？',opts:[o('','二樓的化妝品區',1),o('','一樓的化妝品區'),o('','二樓的藥品區'),o('','收銀台旁邊')],fb:'化粧品売り場（けしょうひんうりば）＝化妝品賣場。'},
+ {t:'say',sit:'結帳前，你想確認能不能用信用卡。',opts:[o('クレジットカードは使えますか。','可以用信用卡嗎？',1,'〜は使えますか＝可以用〜嗎？'),o('クレジットカードをください。','請給我信用卡。',0,'這是跟對方要卡。'),o('クレジットカードはありません。','我沒有信用卡。',0,'這是說你沒有卡。')],reply:{jp:'はい、使えます。',kana:'はい、つかえます。',zh:'可以，能用。'}},
+ {t:'pay',who:'店員',jp:'三千五百二十円になります。',kana:'さんぜんごひゃくにじゅうえんになります。',zh:'總共 3,520 日圓。',amt:3520}
+]},{id:'taxi',k:'車',name:'計程車',jn:'タクシー',desc:'說目的地、請司機停車、拿收據',who:'運転手',col:'#3d3d3d',hat:1,steps:[
+ {t:'say',sit:'上了計程車，你拿出飯店的地址給司機看，想請他載你去。',opts:[o('このホテルまでお願いします。','麻煩載我到這間飯店。',1,'〜までお願いします＝麻煩到〜。'),o('このホテルはどこですか。','這間飯店在哪裡？',0,'這是問位置，不是請司機載你。'),o('ホテルを予約したいです。','我想預約飯店。',0,'這是要預約。')],reply:{jp:'はい、かしこまりました。',kana:'はい、かしこまりました。',zh:'好的，沒問題。'}},
+ {t:'listen',jp:'二十分ぐらいかかります。',kana:'にじゅっぷんぐらいかかります。',zh:'大約要二十分鐘。',who:'運転手',q:'司機說大約要多久？',opts:[o('','20 分鐘',1),o('','2 分鐘'),o('','12 分鐘'),o('','2 小時')],fb:'二十分（にじゅっぷん）＝20 分鐘；かかります＝需要（時間、金錢）。'},
+ {t:'say',sit:'快到了，你想請司機在這裡停車。',opts:[o('ここで止めてください。','請在這裡停車。',1,'止めて（とめて）＝停下。'),o('まっすぐ行ってください。','請直走。',0,'這是請司機繼續直走。'),o('急いでください。','請開快一點。',0,'這是請司機開快一點。')]},
+ {t:'pay',who:'運転手',jp:'千八百六十円です。',kana:'せんはっぴゃくろくじゅうえんです。',zh:'1,860 日圓。',amt:1860},
+ {t:'say',sit:'你需要收據報帳。',opts:[o('領収書をください。','請給我收據。',1,'領収書（りょうしゅうしょ）＝收據；也可以說「レシートください」。'),o('お釣りはいりません。','不用找零。',0,'日本沒有給小費的習慣，司機通常會堅持找零。'),o('もう一度お願いします。','麻煩再一次。',0,'這是請對方再說一次。')]}
+]},
+{id:'izakaya',k:'酒',name:'居酒屋',jn:'居酒屋',desc:'點餐、叫店員、結帳',who:'店員',col:'#7a3e2b',band:1,steps:[
+ {t:'talk',jp:'ご注文はお決まりですか。',kana:'ごちゅうもんはおきまりですか。',zh:'決定好要點什麼了嗎？',opts:[o('すみません、もう少し待ってください。','不好意思，請再等一下。',1,'還沒決定就說「もう少し待ってください」。'),o('はい、お願いします。','好，麻煩你。',1,'決定好了就可以開始點。'),o('お会計をお願いします。','麻煩結帳。',0,'才剛要點餐，還不用結帳。')]},
+ {t:'order',task:'點：<b>烏龍茶 2 杯</b>、<b>炸雞 1 份</b>、<b>綜合烤雞串 1 份</b>',menu:[['生ビール','なまびーる','生啤酒',600],['ウーロン茶','うーろんちゃ','烏龍茶',300],['枝豆','えだまめ','毛豆',400],['唐揚げ','からあげ','日式炸雞',650],['焼き鳥盛り合わせ','やきとりもりあわせ','綜合烤雞串',900],['刺身盛り合わせ','さしみもりあわせ','綜合生魚片',1200],['だし巻き卵','だしまきたまご','高湯玉子燒',550],['お茶漬け','おちゃづけ','茶泡飯',500]],want:{1:2,3:1,4:1},say:'ウーロン茶二つと、唐揚げと、焼き鳥盛り合わせをお願いします。',sayzh:'請給我兩杯烏龍茶、炸雞和綜合烤雞串。'},
+ {t:'say',sit:'你想加點，要叫店員過來。',opts:[o('すみません！','不好意思！（叫店員）',1,'在日本叫店員就舉手說「すみません！」。'),o('いただきます！','我開動了！',0,'這是吃飯前說的。'),o('ただいま！','我回來了！',0,'這是回家時說的。')]},
+ {t:'say',sit:'吃飽了，你要結帳。',opts:[o('お会計をお願いします。','麻煩結帳。',1,'お会計（おかいけい）＝結帳。'),o('ご注文をお願いします。','麻煩點餐。',0,'這是店員說的話。'),o('お水をください。','請給我水。',0,'這是要水。')]},
+ {t:'pay',who:'店員',jp:'二千百五十円になります。',kana:'にせんひゃくごじゅうえんになります。',zh:'總共 2,150 日圓。',amt:2150}
+]}
+];
+
+/* ---------- sushi (original simple illustrations) ---------- */
+const SUSHI=[
+ {jp:'まぐろ',kj:'鮪',kana:'まぐろ',zh:'鮪魚（赤身）',k:'n',c:'#c4262e'},
+ {jp:'中トロ',kj:'中トロ',kana:'ちゅうとろ',zh:'中腹鮪魚',k:'n',c:'#e57583',s:1},
+ {jp:'サーモン',kj:'サーモン',kana:'さーもん',zh:'鮭魚',k:'n',c:'#f4884a',s:1},
+ {jp:'はまち',kj:'はまち',kana:'はまち',zh:'青甘魚（鰤魚）',k:'n',c:'#f2d6bf',e:'#e59aa0'},
+ {jp:'えび',kj:'海老',kana:'えび',zh:'蝦',k:'n',c:'#f7a27c',s:2},
+ {jp:'いか',kj:'烏賊',kana:'いか',zh:'花枝（烏賊）',k:'n',c:'#f5f2ea'},
+ {jp:'たこ',kj:'蛸',kana:'たこ',zh:'章魚',k:'n',c:'#d8504a',e:'#f6efe8'},
+ {jp:'ほたて',kj:'帆立',kana:'ほたて',zh:'干貝（扇貝）',k:'n',c:'#f0e2cf'},
+ {jp:'たまご',kj:'玉子',kana:'たまご',zh:'玉子燒',k:'n',c:'#f6d04a',band:1},
+ {jp:'あなご',kj:'穴子',kana:'あなご',zh:'星鰻',k:'n',c:'#8b5a3a',band:1},
+ {jp:'えんがわ',kj:'縁側',kana:'えんがわ',zh:'比目魚鰭邊肉',k:'n',c:'#f3ece2',s:1},
+ {jp:'いくら',kj:'いくら',kana:'いくら',zh:'鮭魚卵',k:'g',c:'#f2681c'},
+ {jp:'うに',kj:'雲丹',kana:'うに',zh:'海膽',k:'g',c:'#e9a23b',u:1},
+ {jp:'ねぎとろ',kj:'ねぎとろ',kana:'ねぎとろ',zh:'蔥花鮪魚泥',k:'g',c:'#e98da0',neg:1},
+ {jp:'かっぱ巻き',kj:'かっぱ巻き',kana:'かっぱまき',zh:'小黃瓜細捲',k:'m',c:'#5aa046'},
+ {jp:'鉄火巻き',kj:'鉄火巻き',kana:'てっかまき',zh:'鮪魚細捲',k:'m',c:'#c4262e'},
+ {jp:'茶碗蒸し',kj:'茶碗蒸し',kana:'ちゃわんむし',zh:'茶碗蒸',k:'cup',c:'#f3e3a8'},
+ {jp:'味噌汁',kj:'味噌汁',kana:'みそしる',zh:'味噌湯',k:'bowl',c:'#a8743d'}
+];
+const SU=Object.fromEntries(SUSHI.map(s=>[s.jp,s]));
+function sushiSVG(s,cls){
+  const rice='<rect x="14" y="48" width="72" height="30" rx="15" fill="#fbfaf6" stroke="#d9d4c7" stroke-width="2"/>';
+  let top='';
+  if(s.k==='n'){
+    top=`<path d="M8 50 Q10 30 30 28 L76 26 Q94 28 92 46 Q90 56 70 56 L24 58 Q8 58 8 50z" fill="${s.c}" stroke="rgba(0,0,0,.15)" stroke-width="1.5"/>`;
+    if(s.s===1)top+='<path d="M28 32l-6 22M44 30l-6 26M60 29l-6 26M76 29l-6 25" stroke="rgba(255,255,255,.6)" stroke-width="3" stroke-linecap="round"/>';
+    if(s.s===2)top+='<path d="M30 30v26M46 29v27M62 28v28M78 29v24" stroke="#e0543a" stroke-width="3" stroke-linecap="round" opacity=".7"/><path d="M90 40l8-8v18z" fill="#e0543a"/>';
+    if(s.e)top+=`<path d="M8 50 Q10 30 30 28 L40 28 Q22 36 22 58 L24 58 Q8 58 8 50z" fill="${s.e}"/>`;
+    if(s.band)top+='<rect x="42" y="24" width="16" height="56" rx="2" fill="#1f2d24"/>';
+    return`<svg class="${cls||''}" viewBox="0 0 100 90" aria-hidden="true"><ellipse cx="50" cy="82" rx="42" ry="6" fill="rgba(0,0,0,.08)"/>${rice}${top}</svg>`;
+  }
+  if(s.k==='g'){
+    let fill=`<ellipse cx="50" cy="30" rx="30" ry="9" fill="${s.c}"/>`;
+    if(s.c==='#f2681c')fill+=Array.from({length:9},(_,i)=>`<circle cx="${28+i*5.5}" cy="${26+(i%3)*4}" r="4.2" fill="#ff8a3d" stroke="#d24f0c"/>`).join('');
+    if(s.u)fill+='<path d="M26 30q6-10 12 0q6-10 12 0q6-10 12 0q6-10 12 0" stroke="#d4861f" stroke-width="5" fill="none"/>';
+    if(s.neg)fill+='<circle cx="40" cy="26" r="3" fill="#6fb24b"/><circle cx="56" cy="24" r="3" fill="#6fb24b"/><circle cx="62" cy="31" r="3" fill="#6fb24b"/>';
+    return`<svg class="${cls||''}" viewBox="0 0 100 90" aria-hidden="true"><ellipse cx="50" cy="82" rx="38" ry="6" fill="rgba(0,0,0,.08)"/><rect x="20" y="30" width="60" height="48" rx="12" fill="#1f2d24"/>${fill}<rect x="20" y="52" width="60" height="4" fill="#2e4236"/></svg>`;
+  }
+  if(s.k==='m')return`<svg class="${cls||''}" viewBox="0 0 100 90" aria-hidden="true"><ellipse cx="50" cy="82" rx="40" ry="6" fill="rgba(0,0,0,.08)"/>${[30,70].map(x=>`<circle cx="${x}" cy="50" r="20" fill="#1f2d24"/><circle cx="${x}" cy="50" r="15" fill="#fbfaf6"/><circle cx="${x}" cy="50" r="6" fill="${s.c}"/>`).join('')}</svg>`;
+  if(s.k==='cup')return`<svg class="${cls||''}" viewBox="0 0 100 90" aria-hidden="true"><ellipse cx="50" cy="82" rx="34" ry="6" fill="rgba(0,0,0,.08)"/><path d="M22 34h56l-6 42H28z" fill="#f4f1ea" stroke="#cfc8b8" stroke-width="2"/><ellipse cx="50" cy="34" rx="28" ry="8" fill="${s.c}"/><path d="M26 28q24-14 48 0" stroke="#cfc8b8" stroke-width="5" fill="none"/></svg>`;
+  return`<svg class="${cls||''}" viewBox="0 0 100 90" aria-hidden="true"><ellipse cx="50" cy="82" rx="36" ry="6" fill="rgba(0,0,0,.08)"/><path d="M16 40h68q-2 36-34 38Q18 76 16 40z" fill="#7a2a22"/><ellipse cx="50" cy="40" rx="34" ry="9" fill="${s.c}"/><circle cx="42" cy="38" r="3" fill="#6fb24b"/><rect x="52" y="35" width="10" height="6" rx="2" fill="#f4f1ea"/></svg>`;
+}
+/* ---------- storage ---------- */
+const KEY='jp-travel-v1';let S={stars:{},hint:false,slow:false,book:{}};
+try{const r=localStorage.getItem(KEY);if(r)Object.assign(S,JSON.parse(r))}catch(e){}
+if(!S.stars||typeof S.stars!=='object')S.stars={};if(!S.book||typeof S.book!=='object')S.book={};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+/* ---------- speech ---------- */
+const syn=window.speechSynthesis;let jaV=null,vChecked=false;
+function pickV(){
+  if(syn){const vs=syn.getVoices();if(vs.length)vChecked=true;jaV=vs.find(v=>/^ja/i.test(v.lang)&&/Google|Kyoko|O-?ren|Nanami|Haruka/i.test(v.name))||vs.find(v=>/^ja/i.test(v.lang))||null}
+  const show=!syn||(vChecked&&!jaV);
+  $$('.vwarn').forEach(b=>{b.hidden=!show;b.textContent=!syn?'這個瀏覽器不支援語音，請改用 Chrome、Edge 或 Safari。':'找不到日文語音，發音可能不正確。Windows：設定 → 時間與語言 → 語音，新增「日文」；Android：在 Google 文字轉語音裡下載日文；iPhone／Mac 通常已內建。'});
+}
+if(syn){try{syn.addEventListener('voiceschanged',pickV)}catch(e){}pickV();setTimeout(()=>{vChecked=true;pickV()},2500)}else pickV();
+function say(t){if(!syn)return;try{syn.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';if(jaV)u.voice=jaV;u.rate=S.slow?0.7:0.95;syn.speak(u)}catch(e){}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-say]');if(b)say(b.dataset.say)});
+const sbtn=t=>`<button class="saybtn" data-say="${esc(t)}" aria-label="播放">${SPK}</button>`;
+
+/* ---------- avatar (original, generic) ---------- */
+function avatar(sc){
+  const c=sc.col;
+  return`<svg class="av" viewBox="0 0 96 110" aria-hidden="true"><rect x="14" y="70" width="68" height="44" rx="22" fill="${c}"/><rect x="40" y="70" width="16" height="14" fill="#fff" opacity=".9"/><circle cx="48" cy="44" r="24" fill="#f2d3b3"/><path d="M24 42c0-16 11-24 24-24s24 8 24 24c-6-6-14-9-24-9s-18 3-24 9z" fill="#2a2a33"/>${sc.hat?`<path d="M22 30c2-12 13-18 26-18s24 6 26 18z" fill="${c}"/><rect x="18" y="28" width="60" height="6" rx="3" fill="${c}"/>`:''}${sc.band?`<rect x="23" y="27" width="50" height="7" rx="3" fill="#fff"/><circle cx="48" cy="30" r="3" fill="${c}"/>`:''}<circle cx="40" cy="46" r="2.6" fill="#2a2a33"/><circle cx="56" cy="46" r="2.6" fill="#2a2a33"/><path d="M41 55q7 6 14 0" stroke="#2a2a33" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>`;
+}
+
+/* ---------- home ---------- */
+const cleared=()=>SCENES.filter(s=>S.stars[s.id]).length;
+const starStr=n=>'★'.repeat(n)+`<span class="off">${'★'.repeat(3-n)}</span>`;
+let drawHome=function(){
+  const n=cleared(),next=SCENES.find(s=>!S.stars[s.id]);
+  $('#prog').textContent=`已收集 ${n} / ${SCENES.length} 個印章`+(n===SCENES.length?'，全部完成！':'');
+  $('#go').textContent=next?(n?'繼續下一站：'+next.name:'出發：'+next.name):'再玩一次第一站';
+  $('#go').onclick=()=>play(next||SCENES[0]);
+  $('#route').innerHTML=SCENES.map((s,i)=>{const st=S.stars[s.id]||0;
+    return`<li class="st${st?' done':''}"><span class="dot" aria-hidden="true">${s.k}</span><div class="sc"><b>${i+1}. ${s.name}</b><span class="jn" lang="ja">${s.jn}</span><p>${s.desc}</p>${st?`<div class="stars" aria-label="${st} 顆星">${starStr(st)}</div>`:''}</div><button class="btn${!st&&s===SCENES.find(x=>!S.stars[x.id])?' pri':''}" data-play="${s.id}">${st?'再玩':'開始'}</button></li>`}).join('');
+}
+$('#route').addEventListener('click',e=>{const b=e.target.closest('[data-play]');if(b)play(SCENES.find(s=>s.id===b.dataset.play))});
+
+/* ---------- scene runner ---------- */
+let G=null;
+function play(sc){
+  G={sc,i:0,miss:0,phr:[]};
+  $('#ovT').textContent=sc.name;$('#ov').hidden=false;document.body.style.overflow='hidden';
+  $('#steps').innerHTML=sc.steps.map(()=>'<i></i>').join('');
+  renderStep();
+}
+function closeScene(){$('#ov').hidden=true;document.body.style.overflow='';try{syn&&syn.cancel()}catch(e){}G=null;drawHome()}
+$('#ovX').onclick=closeScene;
+document.addEventListener('keydown',e=>{if(!G)return;if(e.key==='Escape'){closeScene();return}
+  const n=+e.key;if(n>=1&&n<=9){const b=$$('#body .opt:not(:disabled)')[0]?$$('#body .opt')[n-1]:null;if(b&&!b.disabled){e.preventDefault();b.click()}}
+  else if(e.key==='Enter'){const nx=$('#body .nx');if(nx&&e.target.tagName!=='BUTTON'){e.preventDefault();nx.click()}}});
+function setTog(id,on){$('#'+id).setAttribute('aria-pressed',on)}
+$('#tHint').onclick=()=>{S.hint=!S.hint;save();setTog('tHint',S.hint);document.body.classList.toggle('hints',S.hint)};
+$('#tSlow').onclick=()=>{S.slow=!S.slow;save();setTog('tSlow',S.slow)};
+setTog('tHint',S.hint);setTog('tSlow',S.slow);document.body.classList.toggle('hints',S.hint);
+
+function renderStep(){
+  const sc=G.sc,st=sc.steps[G.i];
+  $$('#steps i').forEach((x,j)=>x.classList.toggle('on',j<=G.i));
+  const box=$('#body');box.scrollTop=0;$('.ovp').scrollTop=0;
+  const bubble=(who,jp,kana,zh)=>`<div class="stage">${avatar(sc)}<div class="bubble"><div class="who">${esc(who)}</div><div class="jp" lang="ja">${esc(jp)}${sbtn(jp)}</div><div class="kana hint" lang="ja">${esc(kana)}</div><div class="zh hint">${esc(zh)}</div></div></div>`;
+  const R={talk:rTalk,say:rSay,listen:rListen,order:rOrder,pay:rPay,sign:rSign,sushi:rSushi,plates:rPlates}[st.t];
+  R(box,st,bubble);
+}
+function next(){G.i++;if(G.i<G.sc.steps.length)renderStep();else result()}
+function fbBox(ok,html,label){return`<div class="fbox ${ok?'ok':'bad'}">${ok?'<b class="okt">答對了！</b>':'<b class="ngt">再試一次</b>'} ${html}</div>${ok?`<button class="btn pri nx">${label||(G.i===G.sc.steps.length-1?'看結果':'下一步')}</button>`:''}`}
+/* option list shared by talk / say / listen */
+function optList(box,opts,showJp,onOk){
+  const order=shuf(opts.map((x,i)=>i));
+  const wrap=$('.opts',box);
+  wrap.innerHTML=order.map((oi,k)=>{const x=opts[oi];return`<button class="opt" data-i="${oi}"><span class="n">${k+1}</span><span>${showJp?`<span lang="ja">${esc(x.jp)}</span><span class="ozh">${esc(x.zh)}</span>`:esc(x.zh)}</span></button>`}).join('');
+  let missed=false;
+  wrap.addEventListener('click',e=>{const b=e.target.closest('.opt');if(!b||b.disabled)return;const x=opts[+b.dataset.i],fb=$('.fb',box);
+    if(x.ok){b.classList.add('ok');$$('.opt',wrap).forEach(y=>y.disabled=true);box.classList.add('revealed');onOk(x,fb)}
+    else{b.classList.add('bad');b.disabled=true;if(!missed){G.miss++;missed=true}fb.innerHTML=fbBox(false,esc(x.fb||'想想看對方在問什麼。'))}});
+}
+function rTalk(box,st,bubble){
+  box.className='body';box.innerHTML=bubble(G.sc.who,st.jp,st.kana,st.zh)+'<p class="q">你要怎麼回答？</p><div class="opts"></div><div class="fb" aria-live="polite"></div>';
+  say(st.jp);
+  optList(box,st.opts,true,(x,fb)=>{say(x.jp);G.phr.push([x.jp,x.zh]);fb.innerHTML=fbBox(true,esc(x.fb));$('.nx',fb).onclick=next});
+}
+function rSay(box,st){
+  box.className='body';box.innerHTML=`<div class="stage">${avatar(G.sc)}<div class="sit"><b>情境</b>　${esc(st.sit)}</div></div><p class="q">你要怎麼說？</p><div class="opts"></div><div class="fb" aria-live="polite"></div>`;
+  optList(box,st.opts,true,(x,fb)=>{say(x.jp);G.phr.push([x.jp,x.zh]);
+    const rep=st.reply?`<div class="stage" style="margin:12px 0 0">${avatar(G.sc)}<div class="bubble"><div class="who">${esc(G.sc.who)}</div><div class="jp" lang="ja">${esc(st.reply.jp)}${sbtn(st.reply.jp)}</div><div class="kana" lang="ja">${esc(st.reply.kana)}</div><div class="zh">${esc(st.reply.zh)}</div></div></div>`:'';
+    fb.innerHTML=fbBox(true,esc(x.fb)+rep);$('.nx',fb).onclick=next;
+    if(st.reply)setTimeout(()=>{if(G&&box.isConnected)say(st.reply.jp)},1800)});
+}
+function rListen(box,st){
+  box.className='body';box.innerHTML=`<div class="listen"><button class="playbig" data-say="${esc(st.jp)}" aria-label="播放">${SPK}</button><div><div class="who">${esc(st.who)}（點按鈕可以重聽）</div><div class="jp hint" lang="ja">${esc(st.jp)}</div><div class="kana hint" lang="ja">${esc(st.kana)}</div></div></div><p class="q">${esc(st.q)}</p><div class="opts"></div><div class="fb" aria-live="polite"></div>`;
+  say(st.jp);
+  optList(box,st.opts,false,(x,fb)=>{G.phr.push([st.jp,st.zh]);fb.innerHTML=fbBox(true,`<span lang="ja">${esc(st.jp)}</span>（${esc(st.zh)}）<br>${esc(st.fb)}`);$('.nx',fb).onclick=next});
+}
+function rSign(box,st){
+  box.className='body';const order=shuf(st.signs.map((x,i)=>i));let missed=false;
+  box.innerHTML=`<div class="sit"><b>任務</b>　${esc(st.q)}</div><div class="signs">${order.map(i=>{const s=st.signs[i];return`<button class="sign${s.c?' '+s.c:''}" data-i="${i}"><span class="sj" lang="ja">${esc(s.jp)}</span><span class="sz">${esc(s.zh)}</span></button>`}).join('')}</div><div class="fb" aria-live="polite"></div>`;
+  $('.signs',box).addEventListener('click',e=>{const b=e.target.closest('.sign');if(!b||b.disabled)return;const s=st.signs[+b.dataset.i],fb=$('.fb',box);
+    if(s.ok){b.classList.add('ok');$$('.sign',box).forEach(y=>y.disabled=true);box.classList.add('revealed');G.phr.push([s.jp,s.zh]);fb.innerHTML=fbBox(true,esc(st.fb));$('.nx',fb).onclick=next}
+    else{b.classList.add('bad');b.disabled=true;if(!missed){G.miss++;missed=true}fb.innerHTML=fbBox(false,`「<span lang="ja">${esc(s.jp)}</span>」是${esc(s.zh)}。`)}});
+}
+function rOrder(box,st){
+  box.className='body';const tray={};let missed=false;
+  box.innerHTML=`<div class="stage">${avatar(G.sc)}<div class="bubble"><div class="who">${esc(G.sc.who)}</div><div class="jp" lang="ja">ご注文をどうぞ。${sbtn('ご注文をどうぞ。')}</div><div class="zh hint">請點餐。</div></div></div><div class="task">${st.task}<br><span style="font-size:14px;color:var(--mute)">菜單只有日文，看不懂可以開「中文提示」。</span></div><div class="menu">${st.menu.map((m,i)=>`<button class="mi${st.img?' img':''}" data-i="${i}">${st.img&&SU[m[0]]?sushiSVG(SU[m[0]],'mimg'):''}<span class="mj" lang="ja">${esc(m[0])}</span><span class="mz">${esc(m[2])}</span><span class="mp">${yen(m[3])}</span></button>`).join('')}</div><div class="tray" aria-live="polite"></div><div class="row"><button class="btn pri" id="oGo">點好了</button><button class="btn" id="oClr">清空</button></div><div class="fb" aria-live="polite"></div>`;
+  say('ご注文をどうぞ。');
+  const draw=()=>{const ks=Object.keys(tray).filter(k=>tray[k]>0);$('.tray',box).innerHTML=ks.length?ks.map(k=>`<span class="ti"><span lang="ja">${esc(st.menu[k][0])}</span> ×${tray[k]}<button data-rm="${k}" aria-label="減少">−</button></span>`).join(''):'<span class="empty">點菜單把餐點加進來</span>'};draw();
+  $('.menu',box).addEventListener('click',e=>{const b=e.target.closest('.mi');if(!b)return;const i=b.dataset.i;tray[i]=(tray[i]||0)+1;draw();say(st.menu[i][0])});
+  $('.tray',box).addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;tray[b.dataset.rm]--;draw()});
+  $('#oClr').onclick=()=>{for(const k in tray)tray[k]=0;draw()};
+  $('#oGo').onclick=()=>{const fb=$('.fb',box);const keys=new Set([...Object.keys(tray).filter(k=>tray[k]>0),...Object.keys(st.want)]);
+    const ok=[...keys].every(k=>(tray[k]||0)===(st.want[k]||0));
+    if(ok){box.classList.add('revealed');$$('.mi,#oGo,#oClr,.ti button',box).forEach(x=>x.disabled=true);G.phr.push([st.say,st.sayzh]);say(st.say);
+      fb.innerHTML=fbBox(true,`點餐時可以這樣說：<br><span lang="ja" style="font-weight:700">${esc(st.say)}</span>${sbtn(st.say)}<br>${esc(st.sayzh)}`);$('.nx',fb).onclick=next}
+    else{if(!missed){G.miss++;missed=true}fb.innerHTML=fbBox(false,'跟任務不太一樣，檢查一下品項和數量。')}};
+}
+function rPay(box,st){
+  box.className='body';const paid=[];let missed=false;
+  const UNITS=[1,5,10,50,100,500,1000,5000,10000];
+  box.innerHTML=`<div class="stage">${avatar(G.sc)}<div class="bubble"><div class="who">${esc(st.who)}</div><div class="jp hint" lang="ja">${esc(st.jp)}</div><div class="kana hint" lang="ja">${esc(st.kana)}</div><div class="zh hint">${esc(st.zh)}</div><div class="jpq">聽聽看要付多少錢 ${sbtn(st.jp)}</div></div></div><p class="q">從錢包拿出足夠的錢，再按「付款」。</p><div class="wallet">${UNITS.map(u=>u>=1000?`<button class="bill b${u}" data-u="${u}">${u.toLocaleString()} 円</button>`:`<button class="coin c${u}" data-u="${u}">${u}</button>`).join('')}</div><div class="tray" aria-live="polite"></div><div class="row"><span class="paid" id="pSum"></span><button class="btn pri" id="pGo">付款</button><button class="btn" id="pClr">重來</button></div><div class="fb" aria-live="polite"></div>`;
+  say(st.jp);
+  const sum=()=>paid.reduce((a,b)=>a+b,0);
+  const draw=()=>{$('#pSum').textContent='已拿出 '+yen(sum());$('.tray',box).innerHTML=paid.length?paid.map((u,i)=>`<span class="ti">${u.toLocaleString()} 円<button data-rm="${i}" aria-label="拿回">−</button></span>`).join(''):'<span class="empty">點硬幣或紙鈔放到這裡</span>'};draw();
+  $('.wallet',box).addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;paid.push(+b.dataset.u);draw()});
+  $('.tray',box).addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;paid.splice(+b.dataset.rm,1);draw()});
+  $('#pClr').onclick=()=>{paid.length=0;draw()};
+  $('#pGo').onclick=()=>{const fb=$('.fb',box),s=sum();
+    if(s>=st.amt){box.classList.add('revealed');$$('[data-u],#pGo,#pClr,.ti button',box).forEach(x=>x.disabled=true);const ch=s-st.amt;G.phr.push([st.jp,st.zh]);
+      const back=ch?`${ch}円のお返しです。ありがとうございました。`:'ちょうどいただきます。ありがとうございました。';say(back);
+      fb.innerHTML=fbBox(true,`總共 ${yen(st.amt)}，你付了 ${yen(s)}，${ch?'找你 '+yen(ch):'剛剛好'}。<br><span lang="ja">${esc(back)}</span>${sbtn(back)}${ch>=1000?'<br>小提醒：可以少拿一點，避免找太多零錢。':''}`);$('.nx',fb).onclick=next}
+    else{if(!missed){G.miss++;missed=true}fb.innerHTML=fbBox(false,`錢不夠喔！你拿出 ${yen(s)}。再聽一次金額，或打開「中文提示」。`)}};
+}
+function result(){
+  const sc=G.sc,stars=G.miss===0?3:G.miss<=2?2:1;
+  S.stars[sc.id]=Math.max(S.stars[sc.id]||0,stars);
+  $$('#steps i').forEach(x=>x.classList.add('on'));
+  const idx=SCENES.indexOf(sc),nx=SCENES[idx+1];
+  const seen=new Set(),phr=G.phr.filter(p=>!seen.has(p[0])&&seen.add(p[0]));S.book[sc.id]=phr;save();
+  $('#body').className='body';
+  $('#body').innerHTML=`<div class="result"><div class="stamp" aria-hidden="true">${sc.k}</div><h2 style="margin:0">${esc(sc.name)} 過關！</h2><div class="bigstars" aria-label="${stars} 顆星">${starStr(stars)}</div><p class="muted" style="color:var(--mute)">${G.miss?`這一站答錯 ${G.miss} 題，再玩一次可以拿滿 3 顆星。`:'全部一次答對！'}</p>
+  <div class="phr"><h3>這一站學到的句子</h3>${phr.map(p=>`<div class="pr">${sbtn(p[0])}<div><div lang="ja" style="font-weight:700">${esc(p[0])}</div><div style="font-size:14px;color:var(--mute)">${esc(p[1])}</div></div></div>`).join('')}</div>
+  <div class="row" style="justify-content:center"><button class="btn" id="rAgain">再玩一次</button>${nx?`<button class="btn pri" id="rNext">下一站：${esc(nx.name)}</button>`:'<button class="btn pri" id="rHome">回到路線圖</button>'}</div></div>`;
+  $('#rAgain').onclick=()=>play(sc);
+  if(nx)$('#rNext').onclick=()=>play(nx);else $('#rHome').onclick=closeScene;
+}
+function rSushi(box,st){
+  box.className='body';const pool=shuf(SUSHI.filter(s=>['n','g','m'].includes(s.k))).slice(0,st.n);let r=0;
+  const round=()=>{const t=pool[r],ds=shuf(SUSHI.filter(s=>s!==t&&['n','g','m'].includes(s.k))).slice(0,3),opts=shuf([t,...ds]);let missed=false;
+    box.innerHTML=`<div class="sit"><b>壽司認認看</b>　轉盤上轉過來一盤，這是什麼？（${r+1} / ${pool.length}）</div><div class="plate1">${sushiSVG(t,'bigsu')}</div><div class="opts two">${opts.map((x,k)=>`<button class="opt" data-k="${SUSHI.indexOf(x)}"><span class="n">${k+1}</span><span><span lang="ja">${esc(x.kj)}</span><span class="okana" lang="ja">${x.kj!==x.kana?esc(x.kana):''}</span><span class="ozh">${esc(x.zh)}</span></span></button>`).join('')}</div><div class="fb" aria-live="polite"></div>`;
+    $('.opts',box).addEventListener('click',e=>{const b=e.target.closest('.opt');if(!b||b.disabled)return;const x=SUSHI[+b.dataset.k],fb=$('.fb',box);
+      if(x===t){b.classList.add('ok');$$('.opt',box).forEach(y=>y.disabled=true);box.classList.add('revealed');say(t.kana);G.phr.push([t.kj+(t.kj!==t.kana?'（'+t.kana+'）':''),t.zh]);
+        const last=r===pool.length-1;fb.innerHTML=fbBox(true,`<span lang="ja">${esc(t.kj)}</span>（${esc(t.kana)}）＝${esc(t.zh)}`,last?undefined:'下一盤');
+        $('.nx',fb).onclick=()=>{if(last)next();else{r++;box.classList.remove('revealed');round()}}}
+      else{b.classList.add('bad');b.disabled=true;if(!missed){G.miss++;missed=true}fb.innerHTML=fbBox(false,`那是「<span lang="ja">${esc(x.kj)}</span>」（${esc(x.zh)}）。`)}});};
+  round();
+}
+function rPlates(box,st){
+  box.className='body';const total=st.legend.reduce((a,l,i)=>a+l[2]*st.have[i],0);
+  const opts=shuf([total,total+60,total-60,total+200].filter((v,i,a)=>v>0&&a.indexOf(v)===i));let missed=false;
+  const stack=(l,n)=>`<div class="pst"><svg viewBox="0 0 80 ${30+n*12}" aria-hidden="true">${Array.from({length:n},(_,i)=>`<ellipse cx="40" cy="${18+(n-1-i)*12}" rx="34" ry="9" fill="${l[3]}" stroke="rgba(0,0,0,.25)" stroke-width="1.5"/>`).join('')}</svg><span>×${n}</span></div>`;
+  box.innerHTML=`<div class="sit"><b>迴轉壽司結帳</b>　店員要你自己先算盤子。看價目表，你吃了多少錢？</div><div class="legend">${st.legend.map(l=>`<div class="lg"><span class="sw" style="background:${l[3]}"></span><span lang="ja">${esc(l[0])}</span><span class="okana" lang="ja" style="display:inline">${esc(l[1])}</span><b>${yen(l[2])}</b></div>`).join('')}</div><div class="plates">${st.legend.map((l,i)=>st.have[i]?stack(l,st.have[i]):'').join('')}</div><p class="q">總共多少錢？</p><div class="opts two">${opts.map((v,k)=>`<button class="opt" data-v="${v}"><span class="n">${k+1}</span><span>${yen(v)}</span></button>`).join('')}</div><div class="fb" aria-live="polite"></div>`;
+  $('.opts',box).addEventListener('click',e=>{const b=e.target.closest('.opt');if(!b||b.disabled)return;const v=+b.dataset.v,fb=$('.fb',box);
+    if(v===total){b.classList.add('ok');$$('.opt',box).forEach(y=>y.disabled=true);G.phr.push(['お皿を数えてください。','請幫我數盤子。（結帳時可以這樣說）']);
+      fb.innerHTML=fbBox(true,st.legend.map((l,i)=>st.have[i]?`${l[0]} ${yen(l[2])}×${st.have[i]}`:'').filter(Boolean).join(' ＋ ')+` ＝ ${yen(total)}`);$('.nx',fb).onclick=next}
+    else{b.classList.add('bad');b.disabled=true;if(!missed){G.miss++;missed=true}fb.innerHTML=fbBox(false,'再算一次：每種顏色的盤數 × 價格，最後加起來。')}});
+}
+function drawExtras(){
+  $('#zukan').innerHTML=SUSHI.map(s=>`<button class="zk" data-say="${esc(s.kana)}">${sushiSVG(s,'zimg')}<span class="zj" lang="ja">${esc(s.kj)}</span><span class="zr" lang="ja">${s.kj!==s.kana?esc(s.kana):'&nbsp;'}</span><span class="zz">${esc(s.zh)}</span></button>`).join('');
+  const got=SCENES.filter(s=>S.book[s.id]&&S.book[s.id].length);
+  $('#bookN').textContent=got.length?`（${got.reduce((a,s)=>a+S.book[s.id].length,0)} 句）`:'';
+  $('#book').innerHTML=got.length?got.map(s=>`<h3>${esc(s.name)}</h3>${S.book[s.id].map(p=>`<div class="pr">${sbtn(p[0])}<div><div lang="ja" style="font-weight:700">${esc(p[0])}</div><div style="font-size:14px;color:var(--mute)">${esc(p[1])}</div></div></div>`).join('')}`).join(''):'<p style="color:var(--mute)">過關後，那一站學到的句子會收進這裡，隨時可以點來聽。</p>';
+}
+const _dh=drawHome;drawHome=function(){_dh();drawExtras()};
+drawHome();
+}
+</script>
+</body>
+</html>
